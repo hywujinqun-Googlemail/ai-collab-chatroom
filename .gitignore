@@ -1,0 +1,43 @@
+# Local private config, env & backups (never commit personal paths, names, or secrets)
+config.json
+config.*.json
+!config.example.json
+.env
+.env.local
+.env.*.local
+*.bak
+backup-*/
+
+# Generated chat mirrors & runtime state
+聊天室/
+.ai-collab-chat/
+
+# macOS & Editor clutter
+.DS_Store
+._*
+*.swp
+*.swo
+
+# Runtime databases, logs, tokens, and generated macOS bundles
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+*.log
+*.log.*
+*.pid
+owner.token
+**/owner.token
+owner.token.*.tmp
+**/owner.token.*.tmp
+*.app/
+dist/
+node_modules/

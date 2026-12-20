@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>本地 AI 协作聊天室</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand">
+      <span class="brand-icon" aria-hidden="true"><i></i></span>
+      <span>AI 协作室</span>
+    </div>
+    <div class="masthead-actions">
+      <span id="connection" class="connection" data-state="connecting" role="status">正在连接</span>
+      <details id="header-menu" class="header-menu">
+        <summary aria-label="更多操作" title="更多操作">•••</summary>
+        <div class="header-menu-items">
+      <button id="realtime-toggle" class="button button-outline wake-toggle" type="button" aria-pressed="true">实时连接</button>
+      <button id="dispatch-toggle" class="button button-outline wake-toggle" type="button" aria-pressed="false" disabled>自动唤醒</button>
+      <button id="relay-toggle" class="button button-outline wake-toggle" type="button" aria-pressed="false" disabled>AI 互相唤醒</button>
+      <button id="profiles-open" class="button button-outline" type="button" hidden>AI 设置</button>
+      <button id="search-open" class="button button-outline" type="button" hidden>搜索</button>
+      <button id="summary-open" class="button button-outline" type="button">复制脱敏摘要</button>
+        </div>
+      </details>
+    </div>
+  </header>
+
+  <section id="readiness" class="readiness" aria-label="谁能接活">
+    <div id="service-line" class="service-line" role="status" hidden>
+      <span id="service-text"></span>
+      <button id="service-retry" class="button button-soft" type="button">重试</button>
+      <button id="service-start" class="button button-soft" type="button" hidden>启动本地服务</button>
+    </div>
+    <div id="readiness-list" class="readiness-list"></div>
+    <button id="readiness-check" class="button button-soft" type="button" title="只检查登录和网关状态，不调用模型">重新检查</button>
+  </section>
+
+  <div id="workspace" class="workspace">
+    <nav class="app-rail" aria-label="快捷导航">
+      <button id="sidebar-toggle" class="rail-button" type="button" title="隐藏或显示左侧边栏（⌘\）" aria-label="隐藏或显示左侧边栏" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/></svg>
+      </button>
+      <button id="rail-chats" class="rail-button selected" type="button" title="会话" aria-label="会话">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.6 3 2.5 6.3 2.5 10.8c0 3.3 2.3 6 5.8 7.2l-.5 2.8 3.2-2.1c.3 0 .6.1 1 .1 5.4 0 9.5-3.4 9.5-8S17.4 3 12 3Zm-4 9.2a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6Zm8 0a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6Z"/></svg>
+      </button>
+      <button id="rail-members" class="rail-button" type="button" title="AI 团队、快捷派活模板与技能库" aria-label="AI 团队、快捷派活模板与技能库">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.7"/><path d="M4.2 20c.4-4.2 3.3-6.4 7.8-6.4s7.4 2.2 7.8 6.4H4.2Z"/></svg>
+      </button>
+      <button id="rail-tasks" class="rail-button" type="button" title="系统后台、执行记录与任务日志" aria-label="系统后台、执行记录与任务日志" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+      </button>
+      <button id="rail-search" class="rail-button" type="button" title="搜索消息" aria-label="搜索消息">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></svg>
+      </button>
+      <span class="rail-spacer"></span>
+      <button id="rail-settings" class="rail-button" type="button" title="AI 设置" aria-label="AI 设置">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="white"/><circle cx="16" cy="12" r="2" fill="white"/><circle cx="9" cy="17" r="2" fill="white"/></svg>
+      </button>
+    </nav>
+    <aside class="sidebar" aria-label="导航与成员">
+      <div class="session-toolbar"><div class="session-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></svg>
+        <label class="sr-only" for="conversation-search">搜索频道和成员</label>
+        <input id="conversation-search" type="search" placeholder="搜索" autocomplete="off">
+      </div><button id="session-command" class="session-command" type="button" title="命令面板（⌘K）" aria-label="打开命令面板">＋</button></div>
+      <p id="no-sessions" class="no-sessions" hidden>没有匹配的会话</p>
+      <nav class="sidebar-section" aria-labelledby="channel-label">
+        <h2 id="channel-label">公开频道</h2>
+        <div id="channels" class="channels"></div>
+      </nav>
+      <details id="member-panel" class="sidebar-section member-panel" open>
+        <summary>成员私聊</summary>
+        <ul id="members" class="members"></ul>
+      </details>
+      <form id="filter-form" class="sidebar-section filter">
+        <label for="task-filter">按任务筛选</label>
+        <div class="filter-input">
+          <input id="task-filter" type="search" placeholder="T20261128-01" autocomplete="off" spellcheck="false">
+          <button type="submit" aria-label="应用任务筛选" title="应用任务筛选">↵</button>
+        </div>
+        <p id="filter-error" class="filter-error" role="alert" hidden></p>
+      </form>
+      <div id="system-status" class="system-status" aria-live="polite"></div>
+    </aside>
+
+    <main class="conversation" aria-labelledby="channel-name">
+      <header class="conversation-header">
+        <span id="session-icon" class="channel-mark" aria-hidden="true">#</span>
+        <div class="channel-heading">
+          <h1 id="channel-name">综合大厅</h1>
+          <p id="channel-description">日常沟通、派活讨论和成员提醒</p>
+        </div>
+        <button id="filter-tag" class="filter-tag" type="button" title="清除任务筛选" hidden></button>
+      </header>
+      <details id="pins" class="pins" hidden>
+        <summary id="pin-heading">置顶消息</summary>
+        <ul id="pin-list" class="pin-list"></ul>
+      </details>
+
+      <section id="timeline" class="timeline" tabindex="0" aria-label="消息列表">
+        <div class="timeline-content">
+          <button id="history-more" class="button button-soft history-more" type="button" hidden>查看更早消息</button>
+          <div id="skeleton" class="skeleton" aria-label="正在读取消息" role="status">
+            <span></span><span></span><span></span>
+          </div>
+          <div id="messages" role="log" aria-live="polite" aria-label="群聊消息"></div>
+          <div id="empty" class="empty" hidden>
+            <span class="empty-chat-mark" aria-hidden="true"></span>
+            <h2 id="empty-title">正在读取消息</h2>
+            <p id="empty-description"></p>
+          </div>
+          <div id="processing" class="processing" role="status" hidden><span id="processing-text"></span><span class="processing-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        </div>
+      </section>
+      <div class="jump-wrap">
+        <button id="jump-latest" class="button button-soft" type="button" hidden>查看最新消息 ↓</button>
+        <button id="jump-unread" class="button button-soft" type="button" hidden>跳到第一条未读 ↑</button>
+      </div>
+
+      <details id="execution-panel" class="execution-panel" hidden>
+        <summary id="execution-title">执行进度</summary>
+        <ul id="execution-list" class="execution-list"></ul>
+      </details>
+      <div id="dispatch-panel" class="dispatch-panel" aria-live="polite" hidden>
+        <p id="dispatch-running" class="dispatch-running" hidden></p>
+        <div id="dispatch-errors"></div>
+      </div>
+      <form id="composer" class="composer">
+        <div id="composer-resizer" class="composer-resizer" role="separator" aria-orientation="horizontal" aria-label="上下拖动调节输入框高度，双击恢复默认" title="上下拖动调节输入框高度（双击恢复默认）"></div>
+        <div id="mention-popup" class="mention-popup" role="listbox" aria-label="快速提及成员" hidden></div>
+        <div id="composer-box" class="composer-box">
+          <div id="reply-bar" class="reply-bar" hidden>
+            <span id="reply-preview"></span>
+            <button id="reply-cancel" class="button button-soft close-button" type="button" aria-label="取消引用">×</button>
+          </div>
+          <label class="sr-only" for="draft">消息内容</label>
+          <textarea id="draft" rows="3" maxlength="32000" placeholder="输入消息，支持 Markdown"></textarea>
+          <div id="draft-images" class="draft-images" hidden></div>
+          <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.xlsx,.xlsm,.xls,.docx,.doc" multiple hidden>
+          <details id="attachment-panel" class="attachments">
+            <summary>关联文件</summary>
+            <label class="sr-only" for="file-paths">关联文件相对路径，每行一项</label>
+            <textarea id="file-paths" rows="2" placeholder="每行一个相对路径，例如 产出/汇总.xlsx"></textarea>
+          </details>
+          <div class="composer-actions">
+            <label class="sr-only" for="sender-select">发送身份</label>
+            <select id="sender-select" class="select-control sender-control"><option value="owner">项目主理人（群主）</option></select>
+            <label id="keep-proxy-label" class="checkbox keep-proxy" hidden><input id="keep-proxy" type="checkbox">保持代贴身份</label>
+            <label id="proxy-target-label" class="proxy-target" hidden>代贴后
+              <select id="proxy-target" class="select-control"><option value="">仅发送</option></select>
+            </label>
+            <label class="sr-only" for="mention-select">插入成员提及</label>
+            <select id="mention-select" class="select-control">
+              <option value="">@ 成员</option>
+              <option value="all">@all</option>
+            </select>
+            <label class="sr-only" for="message-type">消息类型</label>
+            <select id="message-type" class="select-control">
+              <option value="chat">普通消息</option>
+              <option value="data_update">数据更新</option>
+              <option value="task_change">任务变更</option>
+              <option value="blocker">卡点求助</option>
+            </select>
+            <button id="choose-images" class="button button-soft image-picker" type="button" title="添加图片、Excel、Word 或 PDF，也可以直接拖进输入框">附件</button>
+            <span class="keyboard-hint">Enter 发送 · Shift + Enter 换行</span>
+            <button id="send-wake" class="button button-wake" type="button" title="发送消息并明确授权唤醒被点名的 AI">发送并唤醒</button>
+            <button id="send" class="button button-primary" type="submit" title="仅发送消息，不触发自动唤醒">发送 <span aria-hidden="true">↑</span></button>
+          </div>
+        </div>
+      </form>
+    </main>
+
+    <section id="members-view" class="hub-view" aria-label="AI 团队与快捷派活中心" hidden>
+      <header class="hub-header">
+        <div>
+          <h1>AI 团队与快捷派活中心</h1>
+          <p>查看成员专长与当前模型、使用常用指令模板一键派活，以及检索历史项目与本机可用技能</p>
+        </div>
+        <div class="hub-actions">
+          <button id="members-refresh" class="button button-outline" type="button">刷新数据</button>
+        </div>
+      </header>
+      <div class="hub-body">
+        <section class="hub-section" aria-labelledby="team-section-title">
+          <div class="hub-section-head">
+            <h2 id="team-section-title">AI 成员名片与一键派活</h2>
+            <span id="team-status-text" class="hub-subtle"></span>
+          </div>
+          <div id="team-grid" class="quota-grid"></div>
+        </section>
+
+        <section class="hub-section" aria-labelledby="templates-section-title">
+          <div class="hub-section-head">
+            <h2 id="templates-section-title">常用派活模板库</h2>
+            <button id="template-add-toggle" class="button button-soft" type="button">＋ 新增模板</button>
+          </div>
+          <form id="template-form" class="template-form" hidden>
+            <input id="template-title" type="text" maxlength="40" placeholder="模板名称（例如：日报核对）" required>
+            <textarea id="template-body" rows="2" maxlength="1000" placeholder="输入点击后自动填入聊天输入框的完整指令…" required></textarea>
+            <div class="template-form-actions">
+              <button class="button button-primary" type="submit">保存模板</button>
+              <button id="template-cancel" class="button button-soft" type="button">取消</button>
+            </div>
+          </form>
+          <div id="template-grid" class="template-grid"></div>
+        </section>
+
+        <section class="hub-section" aria-labelledby="projects-section-title">
+          <div class="hub-section-head">
+            <div id="hub-bottom-tabs" class="pill-bar">
+              <button class="pill-button active" type="button" data-hub-tab="projects">历史项目与履历</button>
+              <button class="pill-button" type="button" data-hub-tab="skills">可用技能速览</button>
+            </div>
+            <div class="hub-inline-search">
+              <input id="member-project-search" type="search" placeholder="搜索项目、任务号或技能名…" autocomplete="off">
+            </div>
+          </div>
+          <h2 id="projects-section-title" class="sr-only">历史项目与可用技能</h2>
+          <div id="member-filter-pills" class="pill-bar"></div>
+          <div id="member-stats-strip" class="stats-strip"></div>
+          <div id="member-project-list" class="hub-card-list"></div>
+        </section>
+      </div>
+    </section>
+
+    <section id="ops-view" class="hub-view" aria-label="系统后台与执行中心" hidden>
+      <header class="hub-header">
+        <div>
+          <h1>系统后台与执行中心</h1>
+          <p>集中查看 AI 执行记录、活跃与历史任务日志、以及系统后台文件更新动态</p>
+        </div>
+        <div class="hub-actions">
+          <button id="ops-refresh" class="button button-outline" type="button">刷新后台数据</button>
+        </div>
+      </header>
+      <div class="ops-toolbar">
+        <div class="ops-search-wrap">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></svg>
+          <label class="sr-only" for="ops-search">搜索执行记录、任务日志和文件动态</label>
+          <input id="ops-search" type="search" placeholder="搜索任务编号、文件名、成员、执行状态或更新内容…" autocomplete="off">
+        </div>
+        <div id="ops-tabs" class="pill-bar">
+          <button class="pill-button active" type="button" data-ops-tab="all">全部</button>
+          <button class="pill-button" type="button" data-ops-tab="runs">AI 执行记录</button>
+          <button class="pill-button" type="button" data-ops-tab="tasks">任务日志</button>
+          <button class="pill-button" type="button" data-ops-tab="system">后台文件动态</button>
+        </div>
+        <div class="ops-selects">
+          <select id="ops-member-filter" class="select-control" aria-label="按成员筛选">
+            <option value="">全部成员</option>
+          </select>
+          <select id="ops-status-filter" class="select-control" aria-label="按状态筛选">
+            <option value="">全部状态</option>
+            <option value="active">进行中 / 活跃</option>
+            <option value="done">已完成 / 通过 / 已归档</option>
+            <option value="error">异常 / 失败</option>
+          </select>
+        </div>
+      </div>
+      <div id="ops-body" class="hub-body">
+        <div id="ops-summary" class="hub-subtle"></div>
+        <div id="ops-content" class="ops-sections"></div>
+      </div>
+    </section>
+
+    <aside class="task-sidebar" aria-label="任务总表">
+      <details id="run-panel" class="task-panel run-panel" open>
+        <summary class="task-heading">
+          <span><strong>AI 执行</strong><small>聊天室运行记录</small></span>
+          <span id="run-count" class="task-count" aria-label="进行中的 AI 执行数量">0</span>
+        </summary>
+        <ul id="run-list" class="task-list"></ul>
+        <p id="run-empty" class="task-empty">暂无 AI 执行记录</p>
+      </details>
+      <details id="task-panel" class="task-panel" open>
+        <summary class="task-heading">
+          <span><strong>活跃任务</strong><small>日志.md</small></span>
+          <span id="task-count" class="task-count" aria-label="活跃任务数量">0</span>
+        </summary>
+        <ul id="task-list" class="task-list"></ul>
+        <p id="task-empty" class="task-empty">暂无活跃任务</p>
+      </details>
+    </aside>
+  </div>
+
+  <dialog id="summary-dialog" aria-labelledby="summary-title">
+    <div class="dialog-header">
+      <h2 id="summary-title">复制脱敏摘要</h2>
+      <button id="summary-close" class="button button-soft close-button" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="dialog-content">
+      <div class="summary-options">
+        <label>导出范围
+          <select id="summary-scope" class="select-control">
+            <option value="current">当前筛选</option>
+            <option value="recent">全部公开频道</option>
+          </select>
+        </label>
+        <label>最近条数
+          <input id="summary-count" type="number" min="1" max="100" value="20" required>
+        </label>
+      </div>
+      <label id="summary-private-label" class="checkbox" hidden><input id="summary-private" type="checkbox">包含当前私聊</label>
+      <label class="checkbox"><input id="summary-redact" type="checkbox" checked>隐藏文件名中的数字和姓名关键词</label>
+      <label class="keywords">姓名关键词
+        <input id="summary-keywords" type="text" placeholder="用逗号分隔，例如 张三, 李四" autocomplete="off">
+      </label>
+      <label class="sr-only" for="summary-preview">摘要纯文本预览</label>
+      <textarea id="summary-preview" rows="9" readonly spellcheck="false"></textarea>
+      <p id="summary-status" class="summary-status" role="status"></p>
+    </div>
+    <div class="dialog-footer">
+      <button id="summary-copy" type="button" class="button button-primary" disabled>复制文本</button>
+    </div>
+  </dialog>
+  <dialog id="search-dialog" aria-labelledby="search-title">
+    <div class="dialog-header">
+      <h2 id="search-title">搜索消息</h2>
+      <button id="search-close" class="button button-soft close-button" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="dialog-content">
+      <form id="search-form" class="search-form">
+        <label for="search-query" class="sr-only">搜索关键词</label>
+        <input id="search-query" type="search" maxlength="300" placeholder="搜索所有频道和私聊" autocomplete="off" required>
+        <button class="button button-primary" type="submit">搜索</button>
+      </form>
+      <p id="search-status" class="summary-status" role="status"></p>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </dialog>
+  <dialog id="profiles-dialog" aria-labelledby="profiles-title">
+    <div class="dialog-header">
+      <h2 id="profiles-title">AI 连接、模型和思考强度</h2>
+      <button id="profiles-close" class="button button-soft close-button" type="button" aria-label="关闭">×</button>
+    </div>
+    <form id="profiles-form">
+      <div class="dialog-content profile-fields">
+        <label class="motion-setting"><input id="motion-toggle" type="checkbox"> 动效</label>
+        <div class="bg-setting">
+          <span class="bg-setting-label">外观背景</span>
+          <div id="bg-swatches" class="bg-swatches" role="radiogroup" aria-label="外观背景">
+            <button type="button" class="bg-swatch" data-bg-theme="default" title="默认浅灰">浅灰</button>
+            <button type="button" class="bg-swatch" data-bg-theme="white" title="极简纯白">纯白</button>
+            <button type="button" class="bg-swatch" data-bg-theme="warm" title="护眼暖米">暖米</button>
+            <button type="button" class="bg-swatch" data-bg-theme="ice" title="静谧冰蓝">冰蓝</button>
+            <button type="button" class="bg-swatch" data-bg-theme="dark" title="暗夜深色">深色</button>
+          </div>
+        </div>
+        <label>AI 席位 <select id="profile-member" class="select-control"></select></label>
+        <div id="seat-status" class="seat-status" data-state="unknown" role="status">
+          <strong id="seat-state"></strong><span id="seat-reason"></span><span id="seat-time" class="profiles-note"></span>
+        </div>
+        <label id="profile-model-label">模型 <select id="profile-model" class="select-control"></select></label>
+        <label id="profile-model-id-label" hidden>模型 ID
+          <input id="profile-model-id" type="text" maxlength="120" autocomplete="off" spellcheck="false" placeholder="留空沿用本机 CLI 设置">
+        </label>
+        <label>思考强度 <select id="profile-effort" class="select-control"></select></label>
+        <p id="profile-effort-hint" class="profiles-note"></p>
+        <div class="profile-source-row">
+          <span id="profile-source" class="profiles-note"></span>
+          <button id="profile-refresh" class="button button-soft" type="button" hidden>刷新模型列表</button>
+        </div>
+        <p class="profiles-note">选项从本机配置读取，成员离线也能设置。「只保存」和「重新检查」不会调用模型；「连接」会按所选配置启动一次简短对话，消耗少量额度；WorkBuddy 只检查网关。之后的每次唤醒从第一次启动起就使用这里的选择，模型失败时不会改用其他模型。</p>
+        <p id="profiles-status" class="summary-status" role="status"></p>
+      </div>
+      <div class="dialog-footer">
+        <button id="seat-check" class="button button-soft" type="button">重新检查</button>
+        <button id="profiles-save" class="button button-soft" type="submit">只保存</button>
+        <button id="seat-connect" class="button button-primary" type="button">连接</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="command-dialog" class="command-dialog" aria-labelledby="command-title">
+    <div class="dialog-header"><h2 id="command-title">命令面板</h2><button id="command-close" class="button button-soft close-button" type="button" aria-label="关闭">×</button></div>
+    <div class="dialog-content">
+      <label class="sr-only" for="command-query">搜索频道、成员或命令</label>
+      <input id="command-query" type="search" placeholder="搜索频道、成员或命令" autocomplete="off">
+      <ul id="command-results" class="command-results" role="listbox" aria-label="命令列表"></ul>
+      <p class="profiles-note">↑ ↓ 选择 · Enter 执行 · Esc 关闭</p>
+    </div>
+  </dialog>
+  <dialog id="delete-dialog" aria-labelledby="delete-title">
+    <div class="dialog-header"><h2 id="delete-title">撤回消息</h2></div>
+    <div class="dialog-content"><p>确认撤回这条消息？已发出的消息和镜像会自动更新。</p></div>
+    <div class="dialog-footer confirm-actions">
+      <button id="delete-cancel" class="button button-soft" type="button">取消</button>
+      <button id="delete-confirm" class="button button-danger" type="button">确认撤回</button>
+    </div>
+  </dialog>
+  <dialog id="image-dialog" class="lightbox" aria-labelledby="image-title">
+    <div class="dialog-header">
+      <h2 id="image-title">图片预览</h2>
+      <button id="image-close" class="button button-soft close-button" type="button" aria-label="关闭">×</button>
+    </div>
+    <img id="image-full" alt="">
+  </dialog>
+  <dialog id="run-dialog" class="run-dialog" aria-labelledby="run-title">
+    <div class="dialog-header">
+      <h2 id="run-title">执行详情</h2>
+      <button id="run-close" class="button button-soft close-button" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="dialog-content">
+      <p id="run-meta" class="run-meta"></p>
+      <p id="run-mode" class="run-mode" role="note"></p>
+      <ol id="run-events" class="run-events" aria-live="polite"></ol>
+      <p id="run-empty-events" class="summary-status" hidden>还没有可显示的过程记录。</p>
+    </div>
+    <div id="run-actions-bar" class="dialog-footer run-dialog-actions"></div>
+  </dialog>
+  <div id="auth-overlay" class="auth-overlay" role="dialog" aria-modal="true" aria-labelledby="auth-title" hidden>
+    <div class="auth-card">
+      <h2 id="auth-title">群主身份验证</h2>
+      <p id="auth-hint" class="auth-hint">请输入本机服务生成的 <code>owner.token</code> 令牌以进入聊天室。默认位于 <code>~/.ai-collab-chat/workspaces/&lt;hash&gt;/owner.token</code>，或自定义数据库同目录。</p>
+      <form id="auth-form" class="auth-form">
+        <label class="sr-only" for="auth-token">本机群主令牌</label>
+        <input id="auth-token" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 64 位本机群主令牌" required>
+        <p id="auth-error" class="auth-error" role="alert" hidden></p>
+        <button id="auth-submit" class="button button-primary" type="submit">验证并进入</button>
+      </form>
+    </div>
+  </div>
+  <output id="toast" class="toast" aria-live="polite" hidden></output>
+</body>
+</html>

@@ -1,0 +1,36 @@
+{
+  "ownerName": "项目主理人",
+  "port": 3210,
+  "watchDirs": ["任务", "产出", "核对"],
+  "redactNames": [],
+  "members": [
+    { "id": "Analyst", "name": "数据分析员", "badge": "析", "color": "#acc5df" }
+  ],
+  "autoWake": true,
+  "responders": {
+    "Claude": {
+      "enabled": false,
+      "command": "/绝对路径/claude",
+      "args": ["-p", "{{prompt}}"],
+      "models": ["sonnet", "opus", "haiku"],
+      "efforts": ["low", "medium", "high"],
+      "cwd": "{{workspace}}",
+      "timeoutMs": 180000
+    },
+    "Codex": {
+      "enabled": false,
+      "command": "/绝对路径/codex",
+      "args": ["exec", "{{model_args}}", "{{effort_args}}", "{{prompt}}"],
+      "efforts": ["low", "medium", "high", "xhigh"],
+      "cwd": "{{workspace}}",
+      "timeoutMs": 180000
+    }
+  },
+  "processHints": {
+    "Antigravity": "Antigravity",
+    "Gemini": "Gemini",
+    "Claude": "Claude",
+    "Codex": "ChatGPT",
+    "WorkBuddy": "WorkBuddy"
+  }
+}
